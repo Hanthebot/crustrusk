@@ -151,7 +151,7 @@ const CONFIG = {
 const PRESETS = [
   {
     id: 'default',
-    name: 'Crustrusk default · 3×7 + 3 + knob',
+    name: 'Crustrusk default · 3×5 + 3 (36 keys)',
     columns: {
       col0: 'thumb3-corne',
       col1: 'col3',
@@ -159,10 +159,8 @@ const PRESETS = [
       col3: 'col3',
       col4: 'col3',
       col5: 'col3',
-      col6: 'col3',
-      col7: 'col3',
     },
-    peripheral: 'ec11',
+    peripheral: null,
   },
   {
     id: 'corne',
@@ -221,13 +219,13 @@ const PRESETS = [
   },
   {
     id: 'hummingbird',
-    name: 'Hummingbird-ish · 3×3 + 2×2 + 2',
+    name: 'Hummingbird · 30 keys (2-3-3-3-2)',
     columns: {
       col0: 'thumb2-sweep',
-      col1: 'col3',
+      col1: 'col2',
       col2: 'col3',
       col3: 'col3',
-      col4: 'col2',
+      col4: 'col3',
       col5: 'col2',
     },
     mirror: { col0: true },
@@ -235,16 +233,15 @@ const PRESETS = [
   },
   {
     id: 'asym',
-    name: 'Asym Corne · mirrored thumb',
+    name: 'Asym Corne · 46 keys',
     columns: {
       col0: 'thumb3-corne',
-      col1: 'col4',
-      col2: 'col4',
-      col3: 'col4',
-      col4: 'col4',
-      col5: 'col4',
-      col6: 'col4',
-      col7: 'asym-col-corne',
+      col1: 'asym-col-corne',
+      col2: 'col3',
+      col3: 'col3',
+      col4: 'col3',
+      col5: 'col3',
+      col6: 'col3',
     },
     mirror: { col0: true },
     peripheral: null,

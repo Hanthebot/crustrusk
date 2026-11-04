@@ -25,8 +25,9 @@ server is recommended so `localStorage` and clipboard access behave normally.
 - **Mirror toggle** on thumb and asymmetric-column modules. Thumb PCBs are
   left-hand orientation by default; mirror one when you need the opposite
   hand or an asymmetric/Hummingbird-style build.
-- **Presets** for the default 3×7+3 build, Corne, Lily58-style, Sofle-style,
-  Sweep-style, Hummingbird-ish and an asymmetric Corne build.
+- **Presets** for the default 3×5+3 (36-key) build, Corne, Lily58-style,
+  Sofle-style, Sweep-style, Hummingbird (30-key) and an asymmetric Corne
+  (46-key) build.
 - **Live pin map** for the RP2040-Zero, including the shared `SCK` / `COL7`
   pin, split pins and the 8-pin peripheral connector.
 - **Vial layout preview** that draws the generated `vial.json` coordinates,

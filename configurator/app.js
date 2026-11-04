@@ -960,6 +960,14 @@ function renderVialLayout(p) {
   const parts = [];
   parts.push(`<svg class="vial-svg" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vial layout preview">`);
   parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#090d14"/>`);
+  if (p.peripheral) {
+    const knobX = width - pad - 8;
+    const knobY = 10;
+    parts.push(
+      `<g><circle cx="${knobX}" cy="${knobY}" r="8" fill="#0f1722" stroke="#39c5cf" stroke-width="2"/>` +
+        `<text x="${knobX}" y="${knobY + 2.5}" text-anchor="middle" fill="#39c5cf" font-size="6.5" font-family="ui-monospace, monospace">ENC</text></g>`
+    );
+  }
   keymap.forEach(([row, col, x, y]) => {
     const cx = pad + (x - minX) * unit + unit / 2;
     const cy = pad + (y - minY) * unit + unit / 2;
@@ -985,7 +993,8 @@ function renderVialLayout(p) {
 
   const legend = el('div', 'vial-legend');
   legend.innerHTML =
-    '<span>Each key is labelled <code>row,col</code>.</span><span>Mirrored modules are flipped in this preview.</span>';
+    '<span>Each key is labelled <code>row,col</code>.</span><span>Mirrored modules are flipped in this preview.</span>' +
+    (p.peripheral ? '<span><code>ENC</code> is the rotary encoder; it is not a matrix key.</span>' : '');
   root.appendChild(legend);
 }
 
@@ -1052,41 +1061,70 @@ function genInfoJson(p) {
 
 function buildVialKeymap(p) {
   const n = generatedColumnCount(p);
-  const keymap = [];
-  const seen = new Set();
-  const maxColumnRows = Math.max(
-    0,
-    ...p.usedCols.filter((u) => u.v.type === 'column').map((u) => u.rows)
-  );
-  let xOffset = 0;
   const columns = CONFIG.board.columns.slice(0, n);
+  const alpha = [];
+  const thumbs = [];
 
-  // Lay the preview out like a left half: outer column on the left, inner
-  // column on the right, thumb at the inner edge.
-  [...columns].reverse().forEach((c) => {
-    const ci = columns.indexOf(c);
+  columns.forEach((c, ci) => {
     const placed = state.columns[c.id];
     const v = placed ? moduleById(placed.v) : null;
-    const bounds = v ? moduleBounds(v) : { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-    const width = Math.max(1, bounds.maxX - bounds.minX + 1);
+    if (!v || v.type === 'peripheral') return;
+    const entry = { c, ci, v, placed };
+    if (v.type === 'thumb') thumbs.push(entry);
+    else alpha.push(entry);
+  });
 
-    if (v && v.type !== 'peripheral') {
-      // Thumb clusters sit below the column rows in the Vial layout preview.
-      const yBase = v.type === 'thumb' ? maxColumnRows : 0;
+  const keymap = [];
+  const seen = new Set();
+  let xOffset = 0;
+  let alphaMaxX = -Infinity;
+  let alphaBottomY = 0;
+
+  // Alpha columns read outer -> inner (COL7 -> COL1) on a left half.
+  [...alpha]
+    .sort((a, b) => b.ci - a.ci)
+    .forEach(({ ci, v, placed }) => {
+      const bounds = moduleBounds(v);
+      const width = Math.max(1, bounds.maxX - bounds.minX + 1);
       v.keys.forEach((key) => {
         const id = `${key.row}:${ci}`;
         if (seen.has(id)) return;
         seen.add(id);
         const keyX = placed.mirror ? bounds.maxX - key.x : key.x;
-        keymap.push([
-          key.row,
-          ci,
-          round2(xOffset + (keyX - bounds.minX)),
-          round2(yBase + (key.y - bounds.minY)),
-        ]);
+        const x = round2(xOffset + (keyX - bounds.minX));
+        const y = round2(key.y - bounds.minY);
+        keymap.push([key.row, ci, x, y]);
+        alphaMaxX = Math.max(alphaMaxX, x);
+        alphaBottomY = Math.max(alphaBottomY, y);
       });
-    }
-    xOffset += width + 0.25;
+      xOffset += width + 0.25;
+    });
+
+  // Put the thumb cluster under the inner edge of the alpha cluster instead
+  // of appending it after all columns. Its top row starts one row below the
+  // lowest alpha key, so the two never overlap.
+  let thumbRightEdge = alpha.length ? alphaMaxX + 0.5 : null;
+  const thumbTopY = alpha.length ? alphaBottomY + 1 : 0;
+
+  thumbs.forEach(({ ci, v, placed }) => {
+    const bounds = moduleBounds(v);
+    const spanX = Math.max(1, bounds.maxX - bounds.minX + 1);
+    const offset = thumbRightEdge === null ? 0 : thumbRightEdge - spanX;
+
+    v.keys.forEach((key) => {
+      const id = `${key.row}:${ci}`;
+      if (seen.has(id)) return;
+      seen.add(id);
+      const keyX = placed.mirror ? bounds.maxX - key.x : key.x;
+      keymap.push([
+        key.row,
+        ci,
+        round2(offset + (keyX - bounds.minX)),
+        round2(thumbTopY + (key.y - bounds.minY)),
+      ]);
+    });
+
+    if (thumbRightEdge !== null) thumbRightEdge -= spanX + 0.25;
   });
 
   keymap.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);

@@ -8,7 +8,7 @@ Modular, adjustable column-staggered (split) keyboard project
 - support I2C / SPI communication for peripherals
 
 ## What it can do
-- default bundle can give you 3x7+3 keyboard with knob
+- default config is a 3×5+3 (36-key) keyboard; the hardware can go up to 3×7+3 with a knob
   - e.g. corne with extra key in inner column & knob
 - adjusting stagger to fit your hand
   - you can make it ortho too
@@ -70,7 +70,7 @@ python3 -m http.server 8000
 # open http://localhost:8000/configurator/
 ```
 
-It supports presets for common builds (default 3×7+3, Corne, Lily58-style,
+It supports presets for common builds (default 3×5+3 (36-key), Corne, Lily58-style,
 Sofle-style, Sweep-style, Hummingbird-ish, asymmetric Corne), per-module
 mirroring for left/right thumb and asymmetric columns, live pin/conflict
 checking, a Vial layout preview, JSON build import/export and QMK/Vial file
