@@ -1077,6 +1077,7 @@ function buildVialKeymap(p) {
   const keymap = [];
   const seen = new Set();
   let xOffset = 0;
+  let alphaMinX = Infinity;
   let alphaMaxX = -Infinity;
   let alphaBottomY = 0;
 
@@ -1094,22 +1095,25 @@ function buildVialKeymap(p) {
         const x = round2(xOffset + (keyX - bounds.minX));
         const y = round2(key.y - bounds.minY);
         keymap.push([key.row, ci, x, y]);
+        alphaMinX = Math.min(alphaMinX, x);
         alphaMaxX = Math.max(alphaMaxX, x);
         alphaBottomY = Math.max(alphaBottomY, y);
       });
       xOffset += width + 0.25;
     });
 
-  // Put the thumb cluster under the inner edge of the alpha cluster instead
-  // of appending it after all columns. Its top row starts one row below the
-  // lowest alpha key, so the two never overlap.
-  let thumbRightEdge = alpha.length ? alphaMaxX + 0.5 : null;
+  // Put the thumb cluster under the inner half of the alpha cluster. Centring
+  // it on the whole alpha width would push it too far outboard; aligning it to
+  // the inner edge pushes it too far inboard. A 55% bias sits it under the
+  // index/middle columns, which is the usual thumb position.
+  const alphaWidth = alpha.length ? alphaMaxX - alphaMinX + 1 : 0;
+  let thumbCenter = alpha.length ? alphaMinX + alphaWidth * 0.55 : null;
   const thumbTopY = alpha.length ? alphaBottomY + 1 : 0;
 
   thumbs.forEach(({ ci, v, placed }) => {
     const bounds = moduleBounds(v);
     const spanX = Math.max(1, bounds.maxX - bounds.minX + 1);
-    const offset = thumbRightEdge === null ? 0 : thumbRightEdge - spanX;
+    const offset = thumbCenter === null ? 0 : thumbCenter - spanX / 2;
 
     v.keys.forEach((key) => {
       const id = `${key.row}:${ci}`;
@@ -1124,7 +1128,7 @@ function buildVialKeymap(p) {
       ]);
     });
 
-    if (thumbRightEdge !== null) thumbRightEdge -= spanX + 0.25;
+    if (thumbCenter !== null) thumbCenter -= spanX + 0.25;
   });
 
   keymap.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);

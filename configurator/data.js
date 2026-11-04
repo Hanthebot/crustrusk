@@ -228,7 +228,6 @@ const PRESETS = [
       col4: 'col3',
       col5: 'col2',
     },
-    mirror: { col0: true },
     peripheral: null,
   },
   {
@@ -243,7 +242,6 @@ const PRESETS = [
       col5: 'col3',
       col6: 'col3',
     },
-    mirror: { col0: true },
     peripheral: null,
   },
 ];
