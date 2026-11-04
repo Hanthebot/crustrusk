@@ -16,6 +16,8 @@ let state = defaultState();
 let filterText = '';
 let toastTimer = null;
 let suppressClick = false;
+let paletteFilter = 'all';
+const collapsedSections = new Set();
 
 function defaultState() {
   return { columns: {}, peripheral: null, mirror: false, preset: null };
@@ -97,7 +99,7 @@ function sanitizeState(raw) {
     if (!v || v.type === 'peripheral') continue;
     const conn = c.connectorOptions.includes(placed.conn) ? placed.conn : v.connector;
     if (!c.connectorOptions.includes(conn)) continue;
-    next.columns[c.id] = { v: v.id, conn };
+    next.columns[c.id] = { v: v.id, conn, mirror: placed.mirror === true };
   }
 
   const per = raw.peripheral;
@@ -190,6 +192,16 @@ function computePlacement() {
       const msg = `${c.label}: ${v.name} needs MCEX0 (8-pin), which is only available on COL0.`;
       used.errors.push(msg);
       conflicts.push({ level: 'error', msg });
+    }
+    if (v.type === 'thumb' && c.id !== 'col0') {
+      const msg = `${c.label}: ${v.name} is a thumb cluster; standard builds use COL0 for the thumb.`;
+      used.warnings.push(msg);
+      warnings.push({ level: 'warn', msg });
+    }
+    if (v.type !== 'thumb' && c.id === 'col0') {
+      const msg = `${c.label}: this is the thumb connector; ${v.name} is a finger column.`;
+      used.warnings.push(msg);
+      warnings.push({ level: 'warn', msg });
     }
 
     setPin(c.pin, 'used', c.label, `${v.name} · ${conn.short}`);
@@ -345,38 +357,79 @@ function renderPalette() {
   const root = $('#paletteSections');
   root.innerHTML = '';
   const sections = [
-    { type: 'column', title: 'Columns', note: 'Vertical key columns' },
-    { type: 'thumb', title: 'Thumbs', note: 'Thumb clusters' },
-    { type: 'peripheral', title: 'Peripherals', note: 'Knobs and add-ons' },
+    {
+      key: 'column',
+      title: 'Columns',
+      note: 'Vertical finger columns',
+      match: (m) => m.type === 'column' && !m.id.startsWith('asym-'),
+    },
+    {
+      key: 'asym',
+      title: 'Asym columns',
+      note: 'Asymmetric pinky / inner columns',
+      match: (m) => m.type === 'column' && m.id.startsWith('asym-'),
+    },
+    {
+      key: 'thumb',
+      title: 'Thumbs',
+      note: 'Thumb clusters — left-hand orientation by default',
+      match: (m) => m.type === 'thumb',
+    },
+    {
+      key: 'peripheral',
+      title: 'Peripherals',
+      note: 'Knobs and add-ons',
+      match: (m) => m.type === 'peripheral',
+    },
   ];
   const needle = filterText.toLowerCase();
+  const activeFilter = needle ? 'all' : paletteFilter;
   let shown = 0;
 
   for (const section of sections) {
+    if (activeFilter !== 'all' && section.key !== activeFilter) continue;
     const modules = MODULES.filter((m) => {
-      if (m.type !== section.type) return false;
+      if (!section.match(m)) return false;
       if (!needle) return true;
       return `${m.id} ${m.name} ${m.note || ''}`.toLowerCase().includes(needle);
     });
     if (!modules.length) continue;
     shown += modules.length;
 
-    const wrap = el('section', 'palette-section');
-    const head = el('div', 'section-head');
-    head.appendChild(el('h3', '', section.title));
-    head.appendChild(el('span', 'section-count', String(modules.length)));
-    wrap.appendChild(head);
-    wrap.appendChild(el('p', 'section-note', section.note));
+    const collapsed = collapsedSections.has(section.key);
+    const wrap = el('section', 'palette-section' + (collapsed ? ' collapsed' : ''));
 
-    const grid = el('div', 'module-grid');
-    modules.forEach((m) => grid.appendChild(renderModuleCard(m)));
-    wrap.appendChild(grid);
+    const head = el('button', 'section-head');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', String(!collapsed));
+    head.innerHTML = `<span class="chevron">${collapsed ? '▸' : '▾'}</span><span class="section-title">${escapeHtml(section.title)}</span><span class="section-count">${modules.length}</span>`;
+    head.addEventListener('click', () => {
+      if (collapsedSections.has(section.key)) collapsedSections.delete(section.key);
+      else collapsedSections.add(section.key);
+      renderPalette();
+    });
+    wrap.appendChild(head);
+
+    if (!collapsed) {
+      wrap.appendChild(el('p', 'section-note', section.note));
+      const grid = el('div', 'module-grid');
+      modules.forEach((m) => grid.appendChild(renderModuleCard(m)));
+      wrap.appendChild(grid);
+    }
     root.appendChild(wrap);
   }
 
+  document.querySelectorAll('#paletteTabs .palette-tab').forEach((tab) => {
+    const on = tab.dataset.filter === paletteFilter;
+    tab.classList.toggle('active', on);
+    tab.setAttribute('aria-selected', String(on));
+  });
+
   $('#paletteCount').textContent = `${shown} shown`;
   if (!shown) {
-    root.innerHTML = `<p class="empty-note">No modules match “${escapeHtml(filterText)}”.</p>`;
+    root.innerHTML = needle
+      ? `<p class="empty-note">No modules match “${escapeHtml(filterText)}”.</p>`
+      : '<p class="empty-note">No modules in this category.</p>';
   }
   if (palette) palette.scrollTop = scrollTop;
 }
@@ -396,22 +449,35 @@ function renderSlotColumn(c, opts) {
 
   const head = el('div', 'slot-head');
   head.appendChild(el('span', 'slot-ref', c.label));
+  if (c.role) head.appendChild(el('span', 'slot-role', c.role));
   head.appendChild(el('span', 'slot-pin', c.pin));
   slot.appendChild(head);
 
   if (placed && v) {
     const conn = CONFIG.connectors[placed.conn] || CONFIG.connectors[c.defaultConnector];
     slot.classList.add('filled');
+    if (placed.mirror) slot.classList.add('mirrored');
+    if (c.role === 'thumb') slot.classList.add('thumb-slot');
     slot.dataset.module = v.id;
 
     const body = el('div', 'slot-body');
     body.appendChild(el('div', 'slot-module-name', v.name));
     body.appendChild(
-      el('div', 'slot-module-meta', `${moduleKeys(v)} keys · ${moduleRows(v)} rows · ${conn.short}`)
+      el(
+        'div',
+        'slot-module-meta',
+        `${moduleKeys(v)} keys · ${moduleRows(v)} rows · ${conn.short}${placed.mirror ? ' · mirrored' : ''}`
+      )
     );
 
     const keyWrap = el('div', 'slot-keymap');
-    renderKeys(keyWrap, v, { unit: 22, keySize: 20, pad: 8, labels: true, mirror });
+    renderKeys(keyWrap, v, {
+      unit: 22,
+      keySize: 20,
+      pad: 8,
+      labels: true,
+      mirror: !!placed.mirror,
+    });
     body.appendChild(keyWrap);
 
     if (used && (used.errors.length || used.warnings.length)) {
@@ -442,6 +508,28 @@ function renderSlotColumn(c, opts) {
       actions.appendChild(select);
     } else {
       actions.appendChild(el('div', 'connector-static', conn.short));
+    }
+
+    const canMirror = v.type === 'thumb' || v.id.startsWith('asym-');
+    if (canMirror) {
+      const mirrorBtn = el('button', 'mirror-btn' + (placed.mirror ? ' on' : ''), '⇋');
+      mirrorBtn.type = 'button';
+      mirrorBtn.title = placed.mirror
+        ? 'Mirrored orientation — click for left-hand orientation'
+        : 'Left-hand orientation — click to mirror';
+      mirrorBtn.setAttribute('aria-pressed', String(!!placed.mirror));
+      mirrorBtn.setAttribute(
+        'aria-label',
+        placed.mirror ? `Unmirror ${v.name}` : `Mirror ${v.name}`
+      );
+      mirrorBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.columns[c.id].mirror = !state.columns[c.id].mirror;
+        state.preset = null;
+        persist();
+        renderAll();
+      });
+      actions.appendChild(mirrorBtn);
     }
 
     const remove = el('button', 'remove', '×');
@@ -509,14 +597,15 @@ function renderMirrorPreview() {
   block.appendChild(head);
 
   const row = el('div', 'mirror-row');
-  [...CONFIG.board.columns].reverse().forEach((c) => {
+  // Right half reads thumb (COL0) -> inner (COL1) -> outer (COL7).
+  CONFIG.board.columns.forEach((c) => {
     const placed = state.columns[c.id];
     const v = placed ? moduleById(placed.v) : null;
     const card = el('div', 'mirror-card' + (v ? ' filled' : ' empty'));
     card.appendChild(el('div', 'mirror-ref', c.label));
     if (v) {
       const keyWrap = el('div', 'mirror-keymap');
-      renderKeys(keyWrap, v, { unit: 14, keySize: 12, pad: 4, mirror: true });
+      renderKeys(keyWrap, v, { unit: 14, keySize: 12, pad: 4, mirror: !placed.mirror });
       card.appendChild(keyWrap);
       card.appendChild(el('div', 'mirror-name', v.name));
     } else {
@@ -635,7 +724,8 @@ function renderBoard(placement) {
   canvas.innerHTML = '';
 
   const halves = el('div', 'halves');
-  halves.appendChild(renderHalf('Left half', CONFIG.board.columns, false, placement));
+  // Left half reads outer column (COL7) -> inner column (COL1) -> thumb (COL0).
+  halves.appendChild(renderHalf('Left half', [...CONFIG.board.columns].reverse(), false, placement));
   canvas.appendChild(halves);
   if (state.mirror) canvas.appendChild(renderMirrorPreview());
   canvas.appendChild(renderPeripheralZone(placement));
@@ -838,6 +928,68 @@ function renderStatus(placement) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* Vial layout preview                                                       */
+/* ------------------------------------------------------------------------- */
+
+function renderVialLayout(p) {
+  const root = $('#panel-layout');
+  if (!root) return;
+  root.innerHTML = '';
+  const keymap = buildVialKeymap(p);
+
+  if (!keymap.length) {
+    const empty = el('div', 'export-empty');
+    empty.appendChild(el('h3', '', 'No layout yet'));
+    empty.appendChild(el('p', '', 'Place a module to preview the Vial layout.'));
+    root.appendChild(empty);
+    return;
+  }
+
+  const xs = keymap.map((k) => k[2]);
+  const ys = keymap.map((k) => k[3]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const unit = 32;
+  const keySize = 26;
+  const pad = 18;
+  const width = (maxX - minX) * unit + unit + pad * 2;
+  const height = (maxY - minY) * unit + unit + pad * 2;
+
+  const parts = [];
+  parts.push(`<svg class="vial-svg" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vial layout preview">`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#090d14"/>`);
+  keymap.forEach(([row, col, x, y]) => {
+    const cx = pad + (x - minX) * unit + unit / 2;
+    const cy = pad + (y - minY) * unit + unit / 2;
+    const color = ROW_COLORS[row % ROW_COLORS.length];
+    parts.push(
+      `<g><rect x="${cx - keySize / 2}" y="${cy - keySize / 2}" width="${keySize}" height="${keySize}" rx="5" fill="#1a2332" stroke="${color}" stroke-width="1.5"/>` +
+        `<text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="${color}" font-size="9" font-family="ui-monospace, monospace">${row},${col}</text></g>`
+    );
+  });
+  parts.push('</svg>');
+
+  const summary = el('div', 'vial-summary');
+  summary.innerHTML = [
+    `<span class="chip">${keymap.length} keys</span>`,
+    `<span class="chip">${new Set(keymap.map((k) => k[1])).size} matrix cols</span>`,
+    `<span class="chip">${Math.max(...keymap.map((k) => k[0])) + 1} rows</span>`,
+  ].join('');
+  root.appendChild(summary);
+
+  const preview = el('div', 'vial-preview');
+  preview.innerHTML = parts.join('');
+  root.appendChild(preview);
+
+  const legend = el('div', 'vial-legend');
+  legend.innerHTML =
+    '<span>Each key is labelled <code>row,col</code>.</span><span>Mirrored modules are flipped in this preview.</span>';
+  root.appendChild(legend);
+}
+
+/* ------------------------------------------------------------------------- */
 /* Firmware export                                                           */
 /* ------------------------------------------------------------------------- */
 
@@ -898,7 +1050,7 @@ function genInfoJson(p) {
   return JSON.stringify(data, null, 2);
 }
 
-function genVialJson(p) {
+function buildVialKeymap(p) {
   const n = generatedColumnCount(p);
   const keymap = [];
   const seen = new Set();
@@ -907,8 +1059,12 @@ function genVialJson(p) {
     ...p.usedCols.filter((u) => u.v.type === 'column').map((u) => u.rows)
   );
   let xOffset = 0;
+  const columns = CONFIG.board.columns.slice(0, n);
 
-  CONFIG.board.columns.slice(0, n).forEach((c, ci) => {
+  // Lay the preview out like a left half: outer column on the left, inner
+  // column on the right, thumb at the inner edge.
+  [...columns].reverse().forEach((c) => {
+    const ci = columns.indexOf(c);
     const placed = state.columns[c.id];
     const v = placed ? moduleById(placed.v) : null;
     const bounds = v ? moduleBounds(v) : { minX: 0, maxX: 0, minY: 0, maxY: 0 };
@@ -921,10 +1077,11 @@ function genVialJson(p) {
         const id = `${key.row}:${ci}`;
         if (seen.has(id)) return;
         seen.add(id);
+        const keyX = placed.mirror ? bounds.maxX - key.x : key.x;
         keymap.push([
           key.row,
           ci,
-          round2(xOffset + (key.x - bounds.minX)),
+          round2(xOffset + (keyX - bounds.minX)),
           round2(yBase + (key.y - bounds.minY)),
         ]);
       });
@@ -933,13 +1090,17 @@ function genVialJson(p) {
   });
 
   keymap.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);
+  return keymap;
+}
+
+function genVialJson(p) {
   const data = {
     name: 'Crustrusk',
     vendorId: '0x0000',
     productId: '0x0000',
     lighting: 'none',
-    matrix: { rows: MAX_MATRIX_ROWS, cols: n },
-    layouts: { labels: [], keymap },
+    matrix: { rows: MAX_MATRIX_ROWS, cols: generatedColumnCount(p) },
+    layouts: { labels: [], keymap: buildVialKeymap(p) },
   };
   return JSON.stringify(data, null, 2);
 }
@@ -1020,6 +1181,53 @@ function downloadText(filename, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function buildConfigData() {
+  return {
+    format: 'crustrusk-config',
+    version: 1,
+    board: CONFIG.board.id,
+    savedAt: new Date().toISOString(),
+    state: {
+      columns: state.columns,
+      peripheral: state.peripheral,
+      mirror: state.mirror,
+      preset: state.preset,
+    },
+  };
+}
+
+function exportBuild() {
+  downloadText('crustrusk-build.json', JSON.stringify(buildConfigData(), null, 2));
+  flashToast('Build exported as JSON.', 'ok');
+}
+
+function importBuildText(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    flashToast('That file is not valid JSON.', 'error');
+    return;
+  }
+  const payload = raw && typeof raw === 'object' && raw.state ? raw.state : raw;
+  if (!payload || typeof payload !== 'object') {
+    flashToast('No build data found in that file.', 'error');
+    return;
+  }
+  state = sanitizeState(payload);
+  persist();
+  renderAll();
+  flashToast('Build imported from JSON.', 'ok');
+}
+
+function importBuildFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => importBuildText(String(reader.result || ''));
+  reader.onerror = () => flashToast('Could not read that file.', 'error');
+  reader.readAsText(file);
+}
+
 function renderExport(p) {
   const root = $('#panel-export');
   root.innerHTML = '';
@@ -1055,6 +1263,20 @@ function renderExport(p) {
   });
   head.appendChild(allBtn);
   root.appendChild(head);
+
+  const dataBar = el('div', 'export-data');
+  const dataText = el('div', 'export-data-text');
+  dataText.appendChild(el('strong', '', 'Build data'));
+  dataText.appendChild(el('span', '', 'Save or restore the whole configuration as JSON.'));
+  dataBar.appendChild(dataText);
+  const saveBuild = el('button', 'btn small ghost', 'Save');
+  saveBuild.type = 'button';
+  saveBuild.addEventListener('click', exportBuild);
+  const loadBuild = el('button', 'btn small ghost', 'Import');
+  loadBuild.type = 'button';
+  loadBuild.addEventListener('click', () => $('#importFile').click());
+  dataBar.append(saveBuild, loadBuild);
+  root.appendChild(dataBar);
 
   if (p.conflicts.length) {
     const banner = el('div', 'export-banner');
@@ -1119,7 +1341,7 @@ function placeColumn(slotId, vid) {
     return;
   }
 
-  state.columns[slotId] = { v: vid, conn: v.connector };
+  state.columns[slotId] = { v: vid, conn: v.connector, mirror: false };
   state.preset = null;
   persist();
   renderAll();
@@ -1147,15 +1369,26 @@ function autoPlace(v) {
     placePeripheral(v.id);
     return;
   }
-  const empty = CONFIG.board.columns.filter(
-    (c) => !state.columns[c.id] && c.connectorOptions.includes(v.connector)
-  );
-  if (!empty.length) {
-    flashToast('No empty connector supports this module.', 'error');
+
+  if (v.type === 'thumb') {
+    const thumbSlot = CONFIG.board.columns.find((c) => c.id === 'col0');
+    if (!state.columns.col0 && thumbSlot.connectorOptions.includes(v.connector)) {
+      placeColumn('col0', v.id);
+      return;
+    }
+    flashToast('COL0 is the thumb connector. Remove the existing thumb first, or drag this module to another connector.', 'error');
     return;
   }
-  const target = v.type === 'thumb' ? empty[empty.length - 1] : empty[0];
-  placeColumn(target.id, v.id);
+
+  // Finger columns fill from the innermost column (COL1) outward.
+  const empty = CONFIG.board.columns.filter(
+    (c) => c.id !== 'col0' && !state.columns[c.id] && c.connectorOptions.includes(v.connector)
+  );
+  if (!empty.length) {
+    flashToast('No empty finger connector supports this module.', 'error');
+    return;
+  }
+  placeColumn(empty[0].id, v.id);
 }
 
 function applyPreset(id) {
@@ -1169,7 +1402,11 @@ function applyPreset(id) {
     const c = CONFIG.board.columns.find((x) => x.id === colId);
     const v = moduleById(vid);
     if (c && v && v.type !== 'peripheral' && c.connectorOptions.includes(v.connector)) {
-      next.columns[colId] = { v: vid, conn: v.connector };
+      next.columns[colId] = {
+        v: vid,
+        conn: v.connector,
+        mirror: !!(preset.mirror && preset.mirror[colId]),
+      };
     }
   });
 
@@ -1213,6 +1450,7 @@ function renderAll() {
   renderPalette();
   renderBoard(placement);
   renderPinMap(placement);
+  renderVialLayout(placement);
   renderStatus(placement);
   renderExport(placement);
   $('#mirrorToggle').checked = state.mirror;
@@ -1259,6 +1497,13 @@ function initControls() {
     renderAll();
   });
 
+  $('#exportBtn').addEventListener('click', exportBuild);
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', (e) => {
+    importBuildFile(e.target.files && e.target.files[0]);
+    e.target.value = '';
+  });
+
   $('#resetBtn').addEventListener('click', () => {
     const hasContent = Object.keys(state.columns).length || state.peripheral;
     if (hasContent && !window.confirm('Clear every module and start over?')) return;
@@ -1275,6 +1520,13 @@ function initControls() {
   $('#search').addEventListener('input', (e) => {
     filterText = e.target.value.trim();
     renderPalette();
+  });
+
+  document.querySelectorAll('#paletteTabs .palette-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      paletteFilter = tab.dataset.filter;
+      renderPalette();
+    });
   });
 }
 

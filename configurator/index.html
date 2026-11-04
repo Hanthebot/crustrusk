@@ -21,7 +21,10 @@
       <select id="presetSelect"></select>
     </label>
     <label class="toggle"><input type="checkbox" id="mirrorToggle"><span>Mirror preview</span></label>
+    <button id="importBtn" class="btn ghost" title="Import a build JSON file">Import</button>
+    <button id="exportBtn" class="btn ghost" title="Save this build as JSON">Save build</button>
     <button id="resetBtn" class="btn ghost" title="Clear all slots">Reset</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
   </div>
 </header>
 
@@ -31,7 +34,14 @@
       <h2>Modules</h2>
       <span id="paletteCount" class="count"></span>
     </div>
-    <input id="search" class="search" type="search" placeholder="Search columns, thumbs, peripherals…" autocomplete="off">
+    <div id="paletteTabs" class="palette-tabs" role="tablist" aria-label="Module categories">
+      <button class="palette-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+      <button class="palette-tab" data-filter="column" role="tab" aria-selected="false">Col</button>
+      <button class="palette-tab" data-filter="asym" role="tab" aria-selected="false">Asym</button>
+      <button class="palette-tab" data-filter="thumb" role="tab" aria-selected="false">Thumb</button>
+      <button class="palette-tab" data-filter="peripheral" role="tab" aria-selected="false">Extra</button>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Search modules…" autocomplete="off">
     <div id="paletteSections"></div>
     <p class="hint">Drag a module onto a connector, or click it to auto-place. The keyboard is symmetric — configure one side.</p>
   </aside>
@@ -40,7 +50,7 @@
     <div class="board-head">
       <div>
         <h2>Board layout</h2>
-        <p class="board-sub">Eight module connectors · one side of the split</p>
+        <p class="board-sub">COL0 = thumb · COL1 = innermost finger · one side of the split</p>
       </div>
       <div id="boardSummary" class="summary-chips"></div>
     </div>
@@ -49,17 +59,19 @@
       <span><i class="dot used"></i> placed module</span>
       <span><i class="dot free"></i> empty connector</span>
       <span><i class="dot conflict"></i> conflict</span>
-      <span class="board-foot-note">Rows are matrix rows; columns are connector columns.</span>
+      <span class="board-foot-note">COL0 is the thumb; COL1 is the innermost finger column.</span>
     </div>
   </section>
 
   <aside id="side">
     <nav id="tabs" role="tablist" aria-label="Inspector">
       <button class="tab active" data-tab="pins" role="tab" aria-selected="true">Pins</button>
+      <button class="tab" data-tab="layout" role="tab" aria-selected="false">Layout</button>
       <button class="tab" data-tab="status" role="tab" aria-selected="false">Status</button>
       <button class="tab" data-tab="export" role="tab" aria-selected="false">Export</button>
     </nav>
     <div id="panel-pins" class="panel active" role="tabpanel"></div>
+    <div id="panel-layout" class="panel" role="tabpanel"></div>
     <div id="panel-status" class="panel" role="tabpanel"></div>
     <div id="panel-export" class="panel" role="tabpanel"></div>
   </aside>

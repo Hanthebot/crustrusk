@@ -18,16 +18,34 @@ server is recommended so `localStorage` and clipboard access behave normally.
 ## What it does
 
 - **Drag and drop** a module onto a `COL0`–`COL7` connector, or click a module
-  to auto-place it. Thumbs prefer the rightmost free connector.
+  to auto-place it. `COL0` is the thumb; `COL1` is the innermost finger column.
+  Thumbs auto-place on `COL0`, finger columns fill from `COL1` outward.
+- **Palette tabs** for regular columns, asymmetric columns, thumbs and
+  peripherals. Each section can be collapsed for faster browsing.
+- **Mirror toggle** on thumb and asymmetric-column modules. Thumb PCBs are
+  left-hand orientation by default; mirror one when you need the opposite
+  hand or an asymmetric/Hummingbird-style build.
 - **Presets** for the default 3×7+3 build, Corne, Lily58-style, Sofle-style,
-  Sweep-style and an asymmetric-pinky build.
+  Sweep-style, Hummingbird-ish and an asymmetric Corne build.
 - **Live pin map** for the RP2040-Zero, including the shared `SCK` / `COL7`
   pin, split pins and the 8-pin peripheral connector.
+- **Vial layout preview** that draws the generated `vial.json` coordinates,
+  labelled `row,col`, so you can check key placement and mirroring.
 - **Checks** for connector row capacity, `COL7` + `SCK` peripherals, MPEX8
-  matrix-row conflicts and connector mismatches.
+  matrix-row conflicts, connector mismatches and thumb/column placement.
 - **Exports** `config.h`, `info.json`, `vial.json` and a starter `keymap.c`.
+- **Build data import/export** as JSON (`Save build` / `Import` in the top
+  bar, or the Build data row in the Export tab).
 - **Mirror preview** for checking both halves of the split.
 - State is saved in `localStorage`; **Reset** clears it.
+
+## Module licenses
+
+The column, thumb and peripheral boards are a mix of original Crustrusk
+designs and layouts adapted from other open-source keyboards. Each adapted
+module keeps the license of its original project; check the source repository
+before redistributing a PCB or a modified version. A per-module license table
+is planned for the repository root.
 
 ## Module catalog
 

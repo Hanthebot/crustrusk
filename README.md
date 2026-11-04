@@ -71,8 +71,10 @@ python3 -m http.server 8000
 ```
 
 It supports presets for common builds (default 3×7+3, Corne, Lily58-style,
-Sofle-style, Sweep-style, asymmetric pinky), live pin/conflict checking and
-QMK/Vial export. See [`configurator/README.md`](configurator/README.md).
+Sofle-style, Sweep-style, Hummingbird-ish, asymmetric Corne), per-module
+mirroring for left/right thumb and asymmetric columns, live pin/conflict
+checking, a Vial layout preview, JSON build import/export and QMK/Vial file
+export. See [`configurator/README.md`](configurator/README.md).
 
 ## Inspirations
 - [Zebra](https://github.com/nezumee/zebra)

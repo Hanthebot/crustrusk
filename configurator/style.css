@@ -234,6 +234,39 @@ button {
   font-size: 11px;
 }
 
+.palette-tabs {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 8px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(11, 15, 22, 0.35);
+}
+
+.palette-tab {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.palette-tab:hover {
+  color: var(--text);
+}
+
+.palette-tab.active {
+  background: var(--accent);
+  color: #07111f;
+}
+
 .search {
   width: 100%;
   margin-bottom: 12px;
@@ -247,16 +280,38 @@ button {
 .section-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
   margin-bottom: 2px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
 }
 
-.section-head h3 {
+.section-head:hover .section-title {
+  color: var(--text);
+}
+
+.chevron {
+  width: 10px;
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
+.section-head .section-title {
+  flex: 1;
   margin: 0;
   color: var(--accent-2);
   font-size: 11px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.palette-section.collapsed .section-head {
+  margin-bottom: 8px;
 }
 
 .section-note {
@@ -557,6 +612,51 @@ button {
 
 .slot-pin {
   color: var(--muted-2);
+}
+
+.slot-role {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(163, 113, 247, 0.12);
+  color: var(--purple);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.slot.thumb-slot {
+  border-color: rgba(163, 113, 247, 0.45);
+}
+
+.slot.thumb-slot.filled {
+  background: linear-gradient(180deg, rgba(46, 34, 68, 0.5), rgba(19, 26, 37, 0.7));
+}
+
+.mirror-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mirror-btn:hover {
+  border-color: var(--purple);
+  color: var(--text);
+}
+
+.mirror-btn.on {
+  border-color: var(--purple);
+  background: rgba(163, 113, 247, 0.2);
+  color: #d2b6ff;
 }
 
 .slot-body {
@@ -1097,6 +1197,46 @@ button {
   font-size: 9px;
 }
 
+/* Vial layout preview --------------------------------------------------- */
+
+.vial-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.vial-preview {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #090d14;
+}
+
+.vial-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 320px;
+}
+
+.vial-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  color: var(--muted-2);
+  font-size: 10px;
+}
+
+.vial-legend code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--panel-3);
+  color: var(--accent-2);
+  font-family: ui-monospace, monospace;
+}
+
 /* Status ---------------------------------------------------------------- */
 
 .status-summary {
@@ -1214,6 +1354,37 @@ button {
   margin: 0;
   color: var(--muted);
   font-size: 10.5px;
+}
+
+.export-data {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(11, 15, 22, 0.3);
+}
+
+.export-data-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.export-data-text strong {
+  font-size: 10.5px;
+}
+
+.export-data-text span {
+  color: var(--muted-2);
+  font-size: 9.5px;
+}
+
+.export-data .btn {
+  flex: none;
 }
 
 .export-banner {
