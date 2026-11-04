@@ -31,12 +31,17 @@ server is recommended so `localStorage` and clipboard access behave normally.
 - **Live pin map** for the RP2040-Zero, including the shared `SCK` / `COL7`
   pin, split pins and the 8-pin peripheral connector.
 - **Vial layout preview** that draws the generated `vial.json` coordinates,
-  labelled `row,col`, so you can check key placement and mirroring.
+  labelled `row,col`, so you can check key placement and mirroring. Thumbs
+  default to the rule “second thumb key on the innermost alpha column”.
+  Each placed module has two-line X/Y preview-offset controls on its board
+  slot (with −/+ nudge buttons); these shift that module in the Vial preview
+  and exported `vial.json` without changing the matrix.
 - **Checks** for connector row capacity, `COL7` + `SCK` peripherals, MPEX8
   matrix-row conflicts, connector mismatches and thumb/column placement.
 - **Exports** `config.h`, `info.json`, `vial.json` and a starter `keymap.c`.
 - **Build data import/export** as JSON (`Save build` / `Import` in the top
-  bar, or the Build data row in the Export tab).
+  bar, or the Build data row in the Export tab). This includes the per-module
+  preview offsets.
 - **Mirror preview** for checking both halves of the split.
 - State is saved in `localStorage`; **Reset** clears it.
 

@@ -73,6 +73,11 @@ function round2(value) {
   return Math.round(value * 100) / 100;
 }
 
+function clampOffset(value) {
+  const number = Number(value);
+  return Math.min(3, Math.max(-3, Number.isFinite(number) ? number : 0));
+}
+
 /* ------------------------------------------------------------------------- */
 /* State                                                                      */
 /* ------------------------------------------------------------------------- */
@@ -99,7 +104,13 @@ function sanitizeState(raw) {
     if (!v || v.type === 'peripheral') continue;
     const conn = c.connectorOptions.includes(placed.conn) ? placed.conn : v.connector;
     if (!c.connectorOptions.includes(conn)) continue;
-    next.columns[c.id] = { v: v.id, conn, mirror: placed.mirror === true };
+    next.columns[c.id] = {
+      v: v.id,
+      conn,
+      mirror: placed.mirror === true,
+      dx: clampOffset(placed.dx),
+      dy: clampOffset(placed.dy),
+    };
   }
 
   const per = raw.peripheral;
@@ -109,7 +120,12 @@ function sanitizeState(raw) {
       const conn = CONFIG.board.peripheral.connectorOptions.includes(per.conn)
         ? per.conn
         : v.connector || CONFIG.board.peripheral.defaultConnector;
-      next.peripheral = { v: v.id, conn };
+      next.peripheral = {
+        v: v.id,
+        conn,
+        dx: clampOffset(per.dx),
+        dy: clampOffset(per.dy),
+      };
     }
   }
 
@@ -434,6 +450,73 @@ function renderPalette() {
   if (palette) palette.scrollTop = scrollTop;
 }
 
+function refreshVialPreview() {
+  const placement = computePlacement();
+  renderVialLayout(placement);
+  renderExport(placement);
+}
+
+function setModuleOffset(target, key, value) {
+  const next = clampOffset(value);
+  target[key] = next;
+  state.preset = null;
+  const presetSelect = $('#presetSelect');
+  if (presetSelect) presetSelect.value = 'custom';
+  persist();
+  refreshVialPreview();
+  return next;
+}
+
+function createOffsetControls(target, moduleName) {
+  const wrap = el('div', 'offset-row');
+  wrap.title = 'Preview displacement in key units';
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-label', `Preview offset for ${moduleName}`);
+
+  const makeRow = (axis, key) => {
+    const row = el('div', 'offset-control');
+    row.appendChild(el('span', 'offset-axis', axis));
+
+    const minus = el('button', 'offset-step', '−');
+    minus.type = 'button';
+    minus.title = `Decrease ${axis} offset`;
+    minus.setAttribute('aria-label', `Decrease ${axis} preview offset for ${moduleName}`);
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'offset-input';
+    input.step = '0.25';
+    input.min = '-3';
+    input.max = '3';
+    input.value = String(Number(target[key] || 0));
+    input.title = `${axis} preview offset for ${moduleName}`;
+    input.setAttribute('aria-label', `${axis} preview offset for ${moduleName}`);
+
+    const plus = el('button', 'offset-step', '+');
+    plus.type = 'button';
+    plus.title = `Increase ${axis} offset`;
+    plus.setAttribute('aria-label', `Increase ${axis} preview offset for ${moduleName}`);
+
+    minus.addEventListener('click', (e) => {
+      e.stopPropagation();
+      input.value = String(setModuleOffset(target, key, (target[key] || 0) - 0.25));
+    });
+    plus.addEventListener('click', (e) => {
+      e.stopPropagation();
+      input.value = String(setModuleOffset(target, key, (target[key] || 0) + 0.25));
+    });
+    input.addEventListener('change', () => {
+      input.value = String(setModuleOffset(target, key, input.value));
+    });
+
+    row.append(minus, input, plus);
+    return row;
+  };
+
+  wrap.append(makeRow('X', 'dx'), makeRow('Y', 'dy'));
+  return wrap;
+}
+
 function renderSlotColumn(c, opts) {
   const { mirror, placement } = opts;
   const used = placement.usedCols.find((u) => u.c.id === c.id);
@@ -479,6 +562,8 @@ function renderSlotColumn(c, opts) {
       mirror: !!placed.mirror,
     });
     body.appendChild(keyWrap);
+
+    body.appendChild(createOffsetControls(placed, v.name));
 
     if (used && (used.errors.length || used.warnings.length)) {
       const issue = el('div', 'slot-issue', used.errors[0] || used.warnings[0]);
@@ -685,6 +770,9 @@ function renderPeripheralZone(placement) {
     });
     actions.appendChild(remove);
     info.appendChild(actions);
+
+    info.appendChild(createOffsetControls(state.peripheral, v.name));
+
     body.appendChild(info);
     slot.appendChild(body);
   } else {
@@ -931,17 +1019,15 @@ function renderStatus(placement) {
 /* Vial layout preview                                                       */
 /* ------------------------------------------------------------------------- */
 
-function renderVialLayout(p) {
-  const root = $('#panel-layout');
-  if (!root) return;
-  root.innerHTML = '';
+function renderVialPreviewInto(container, p) {
+  container.innerHTML = '';
   const keymap = buildVialKeymap(p);
 
   if (!keymap.length) {
     const empty = el('div', 'export-empty');
     empty.appendChild(el('h3', '', 'No layout yet'));
     empty.appendChild(el('p', '', 'Place a module to preview the Vial layout.'));
-    root.appendChild(empty);
+    container.appendChild(empty);
     return;
   }
 
@@ -961,8 +1047,10 @@ function renderVialLayout(p) {
   parts.push(`<svg class="vial-svg" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vial layout preview">`);
   parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#090d14"/>`);
   if (p.peripheral) {
-    const knobX = width - pad - 8;
-    const knobY = 10;
+    const dx = (p.peripheral.placed.dx || 0) * unit;
+    const dy = (p.peripheral.placed.dy || 0) * unit;
+    const knobX = Math.max(12, Math.min(width - 12, width - pad - 8 + dx));
+    const knobY = Math.max(12, Math.min(height - 12, 10 + dy));
     parts.push(
       `<g><circle cx="${knobX}" cy="${knobY}" r="8" fill="#0f1722" stroke="#39c5cf" stroke-width="2"/>` +
         `<text x="${knobX}" y="${knobY + 2.5}" text-anchor="middle" fill="#39c5cf" font-size="6.5" font-family="ui-monospace, monospace">ENC</text></g>`
@@ -985,17 +1073,34 @@ function renderVialLayout(p) {
     `<span class="chip">${new Set(keymap.map((k) => k[1])).size} matrix cols</span>`,
     `<span class="chip">${Math.max(...keymap.map((k) => k[0])) + 1} matrix rows</span>`,
   ].join('');
-  root.appendChild(summary);
+  container.appendChild(summary);
 
   const preview = el('div', 'vial-preview');
   preview.innerHTML = parts.join('');
-  root.appendChild(preview);
+  container.appendChild(preview);
 
   const legend = el('div', 'vial-legend');
   legend.innerHTML =
     '<span>Each key is labelled <code>row,col</code>.</span><span>Mirrored modules are flipped in this preview.</span>' +
     (p.peripheral ? '<span><code>ENC</code> is the rotary encoder; it is not a matrix key.</span>' : '');
-  root.appendChild(legend);
+  container.appendChild(legend);
+}
+
+function renderVialLayout(p) {
+  const root = $('#panel-layout');
+  if (!root) return;
+  root.innerHTML = '';
+
+  const note = el(
+    'p',
+    'layout-note',
+    'Use the X/Y boxes on each board slot to nudge that module in this preview. Values are in key units and are saved with the build.'
+  );
+  root.appendChild(note);
+
+  const area = el('div', 'vial-preview-area');
+  root.appendChild(area);
+  renderVialPreviewInto(area, p);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1092,8 +1197,8 @@ function buildVialKeymap(p) {
         if (seen.has(id)) return;
         seen.add(id);
         const keyX = placed.mirror ? bounds.maxX - key.x : key.x;
-        const x = round2(xOffset + (keyX - bounds.minX));
-        const y = round2(key.y - bounds.minY);
+        const x = round2(xOffset + (keyX - bounds.minX) + (placed.dx || 0));
+        const y = round2(key.y - bounds.minY + (placed.dy || 0));
         keymap.push([key.row, ci, x, y]);
         alphaMinX = Math.min(alphaMinX, x);
         alphaMaxX = Math.max(alphaMaxX, x);
@@ -1102,18 +1207,28 @@ function buildVialKeymap(p) {
       xOffset += width + 0.25;
     });
 
-  // Put the thumb cluster under the inner half of the alpha cluster. Centring
-  // it on the whole alpha width would push it too far outboard; aligning it to
-  // the inner edge pushes it too far inboard. A 55% bias sits it under the
-  // index/middle columns, which is the usual thumb position.
-  const alphaWidth = alpha.length ? alphaMaxX - alphaMinX + 1 : 0;
-  let thumbCenter = alpha.length ? alphaMinX + alphaWidth * 0.55 : null;
+  // Default rule: the second thumb key sits on the innermost alpha column.
+  // For a 3-key thumb that is the middle key; for a 2-key thumb it is the
+  // inner key. The layout sliders can then displace the whole cluster.
+  const alphaInnermostX = alpha.length ? alphaMaxX : null;
   const thumbTopY = alpha.length ? alphaBottomY + 1 : 0;
+  let extraThumbShift = 0;
 
   thumbs.forEach(({ ci, v, placed }) => {
     const bounds = moduleBounds(v);
     const spanX = Math.max(1, bounds.maxX - bounds.minX + 1);
-    const offset = thumbCenter === null ? 0 : thumbCenter - spanX / 2;
+    const visualKeys = v.keys
+      .map((key) => ({
+        key,
+        vx: placed.mirror ? bounds.maxX - key.x : key.x,
+      }))
+      .sort((a, b) => a.vx - b.vx);
+    const anchor = visualKeys[1] || visualKeys[0];
+    const anchorX = anchor ? anchor.vx : 0;
+    const offset =
+      (alphaInnermostX === null ? 0 : alphaInnermostX - anchorX) +
+      (placed.dx || 0) +
+      extraThumbShift;
 
     v.keys.forEach((key) => {
       const id = `${key.row}:${ci}`;
@@ -1124,11 +1239,11 @@ function buildVialKeymap(p) {
         key.row,
         ci,
         round2(offset + (keyX - bounds.minX)),
-        round2(thumbTopY + (key.y - bounds.minY)),
+        round2(thumbTopY + (placed.dy || 0) + (key.y - bounds.minY)),
       ]);
     });
 
-    if (thumbCenter !== null) thumbCenter -= spanX + 0.25;
+    extraThumbShift -= spanX + 0.25;
   });
 
   keymap.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);
@@ -1383,7 +1498,7 @@ function placeColumn(slotId, vid) {
     return;
   }
 
-  state.columns[slotId] = { v: vid, conn: v.connector, mirror: false };
+  state.columns[slotId] = { v: vid, conn: v.connector, mirror: false, dx: 0, dy: 0 };
   state.preset = null;
   persist();
   renderAll();
@@ -1399,6 +1514,8 @@ function placePeripheral(vid) {
   state.peripheral = {
     v: vid,
     conn: v.connector || CONFIG.board.peripheral.defaultConnector,
+    dx: 0,
+    dy: 0,
   };
   state.preset = null;
   persist();
@@ -1448,6 +1565,8 @@ function applyPreset(id) {
         v: vid,
         conn: v.connector,
         mirror: !!(preset.mirror && preset.mirror[colId]),
+        dx: 0,
+        dy: 0,
       };
     }
   });
@@ -1458,6 +1577,8 @@ function applyPreset(id) {
       next.peripheral = {
         v: v.id,
         conn: v.connector || CONFIG.board.peripheral.defaultConnector,
+        dx: 0,
+        dy: 0,
       };
     }
   }
@@ -1537,6 +1658,20 @@ function initControls() {
     state.mirror = e.target.checked;
     persist();
     renderAll();
+  });
+
+  $('#resetOffsetsBtn').addEventListener('click', () => {
+    Object.values(state.columns).forEach((placed) => {
+      placed.dx = 0;
+      placed.dy = 0;
+    });
+    if (state.peripheral) {
+      state.peripheral.dx = 0;
+      state.peripheral.dy = 0;
+    }
+    persist();
+    renderAll();
+    flashToast('Preview offsets reset.', 'ok');
   });
 
   $('#exportBtn').addEventListener('click', exportBuild);

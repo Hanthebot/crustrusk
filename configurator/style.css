@@ -435,6 +435,13 @@ button {
   font-size: 11.5px;
 }
 
+.board-head-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 .summary-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1199,6 +1206,100 @@ button {
 
 /* Vial layout preview --------------------------------------------------- */
 
+.layout-note {
+  margin: 0 0 9px;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.offset-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 4px 0 2px;
+}
+
+.offset-control {
+  display: grid;
+  grid-template-columns: 8px 24px minmax(0, 1fr) 24px;
+  gap: 3px;
+  align-items: center;
+}
+
+.offset-axis {
+  color: var(--accent-2);
+  font-family: ui-monospace, monospace;
+  font-size: 8px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.offset-step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.offset-step:hover {
+  border-color: var(--accent);
+  background: var(--panel-3);
+}
+
+.offset-step:active {
+  transform: translateY(1px);
+}
+
+.offset-step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.offset-input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  outline: none;
+  background: rgba(11, 15, 22, 0.3);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 9.5px;
+  text-align: center;
+}
+
+.offset-input:focus {
+  border-color: var(--accent);
+  background: var(--panel-3);
+}
+
+.offset-input::-webkit-outer-spin-button,
+.offset-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.offset-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.peripheral-info .offset-row {
+  max-width: 160px;
+}
+
 .vial-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1586,6 +1687,10 @@ button {
 
   .board-head {
     flex-direction: column;
+  }
+
+  .board-head-right {
+    align-items: flex-start;
   }
 
   .summary-chips {
