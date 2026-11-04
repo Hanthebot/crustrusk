@@ -983,7 +983,7 @@ function renderVialLayout(p) {
   summary.innerHTML = [
     `<span class="chip">${keymap.length} keys</span>`,
     `<span class="chip">${new Set(keymap.map((k) => k[1])).size} matrix cols</span>`,
-    `<span class="chip">${Math.max(...keymap.map((k) => k[0])) + 1} rows</span>`,
+    `<span class="chip">${Math.max(...keymap.map((k) => k[0])) + 1} matrix rows</span>`,
   ].join('');
   root.appendChild(summary);
 
