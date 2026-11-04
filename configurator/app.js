@@ -1038,7 +1038,7 @@ function renderVialPreviewInto(container, p) {
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
   const unit = 32;
-  const keySize = 26;
+  const keySize = unit - 1;
   const pad = 18;
   const width = (maxX - minX) * unit + unit + pad * 2;
   const height = (maxY - minY) * unit + unit + pad * 2;
@@ -1204,7 +1204,7 @@ function buildVialKeymap(p) {
         alphaMaxX = Math.max(alphaMaxX, x);
         alphaBottomY = Math.max(alphaBottomY, y);
       });
-      xOffset += width + 0.25;
+      xOffset += width;
     });
 
   // Default rule: the second thumb key sits on the innermost alpha column.
@@ -1243,7 +1243,7 @@ function buildVialKeymap(p) {
       ]);
     });
 
-    extraThumbShift -= spanX + 0.25;
+    extraThumbShift -= spanX;
   });
 
   keymap.sort((a, b) => a[3] - b[3] || a[2] - b[2] || a[0] - b[0] || a[1] - b[1]);
