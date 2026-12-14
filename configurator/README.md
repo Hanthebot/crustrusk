@@ -41,8 +41,10 @@ server is recommended so `localStorage` and clipboard access behave normally.
 - **Exports a modern vial-qmk package**: `keyboard.json`, keyboard-level
   `config.h` / `rules.mk`, `keymaps/vial/config.h`, `keymaps/vial/rules.mk`,
   `keymaps/vial/keymap.c`, `keymaps/vial/vial.json`, plus `install.py` and an
-  install README. `install.py` places each downloaded file in the right
-  subdirectory of `vial-qmk/keyboards/crustrusk/`.
+  install README. Download all files directly into
+  `vial-qmk/keyboards/crustrusk/`, then run `python3 install.py` there;
+  it moves the prefixed files into `config.h`, `rules.mk` and
+  `keymaps/vial/*`, leaving `keyboard.json` in place.
 - **Split-ready output**: `keyboard.json` doubles the matrix rows for both
   halves; the keymap and Vial layout include both halves.
 - **Build data import/export** as JSON (`Save build` / `Import` in the top

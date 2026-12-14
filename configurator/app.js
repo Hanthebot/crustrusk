@@ -1141,7 +1141,7 @@ function genVialConfigH() {
 #define VIAL_UNLOCK_COMBO_ROWS { 0, 1 }
 #define VIAL_UNLOCK_COMBO_COLS { 0, 1 }
 
-#define DYNAMIC_KEYMAP_LAYER_COUNT 4
+#define DYNAMIC_KEYMAP_LAYER_COUNT 8
 `;
 }
 
@@ -1239,8 +1239,19 @@ function buildVialKeymap(p) {
 }
 
 function buildFullVialKeys(p) {
-  const left = buildVialKeymap(p);
-  if (!left.length) return [];
+  const rawLeft = buildVialKeymap(p);
+  if (!rawLeft.length) return [];
+
+  // keyboard.json rejects negative layout coordinates, so normalise the
+  // left half to start at (0, 0) before mirroring it for the right half.
+  const minX = Math.min(...rawLeft.map((key) => key[2]));
+  const minY = Math.min(...rawLeft.map((key) => key[3]));
+  const left = rawLeft.map(([row, col, x, y]) => [
+    row,
+    col,
+    round2(x - minX),
+    round2(y - minY),
+  ]);
 
   const maxX = Math.max(...left.map((key) => key[2]));
   const gap = 2;
@@ -1399,20 +1410,24 @@ ${rows}
 
 function genInstallPy() {
   return `#!/usr/bin/env python3
-"""Install the Crustrusk QMK/Vial export into a vial-qmk keyboard folder.
+"""Move the Crustrusk export files into a vial-qmk keyboard folder.
 
-Usage:
-    python3 install.py /path/to/vial-qmk/keyboards/crustrusk
+Download every export file directly into the keyboard folder, for example:
 
-Run this from the folder containing the downloaded files.
+    vial-qmk/keyboards/crustrusk/
+
+Then run this script from that same folder:
+
+    python3 install.py
+
+keyboard.json stays where it is. The prefixed download files are moved to
+their QMK/Vial locations (config.h, rules.mk and keymaps/vial/*).
 """
 
 from pathlib import Path
 import shutil
-import sys
 
 FILES = {
-    "keyboard.json": "keyboard.json",
     "keyboard.config.h": "config.h",
     "keyboard.rules.mk": "rules.mk",
     "vial.config.h": "keymaps/vial/config.h",
@@ -1423,36 +1438,38 @@ FILES = {
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("Usage: python install.py /path/to/vial-qmk/keyboards/crustrusk")
-        return 1
+    keyboard_dir = Path(__file__).resolve().parent
 
-    source_dir = Path(__file__).resolve().parent
-    target_dir = Path(sys.argv[1]).expanduser().resolve()
-    target_dir.mkdir(parents=True, exist_ok=True)
+    if not (keyboard_dir / "keyboard.json").exists():
+        print("WARNING: keyboard.json was not found in this folder.")
+        print("         Download it into the same folder before building.")
 
-    legacy = target_dir / "info.json"
+    legacy = keyboard_dir / "info.json"
     if legacy.exists():
-        print("WARNING: info.json exists in the target folder.")
+        print("WARNING: info.json exists in this folder.")
         print("         Remove or rename it; keyboard.json should be the only source of truth.")
 
     missing = False
     for source_name, relative_target in FILES.items():
-        source = source_dir / source_name
+        source = keyboard_dir / source_name
         if not source.exists():
             print(f"missing: {source_name}")
             missing = True
             continue
-        target = target_dir / relative_target
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        print(f"{source_name} -> {target}")
 
+        target = keyboard_dir / relative_target
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            target.unlink()
+        shutil.move(str(source), str(target))
+        print(f"moved: {source_name} -> {relative_target}")
+
+    print()
+    print("keyboard.json stays in:", keyboard_dir)
     if missing:
         print("Some files were missing; the install is incomplete.")
         return 1
 
-    print()
     print("Done. Build with:")
     print("  qmk compile -kb crustrusk -km vial")
     return 0
@@ -1471,19 +1488,25 @@ It uses \`keyboard.json\` instead of \`info.json\`.
 
 ## Install
 
-1. Download every file into one folder.
-2. Run the installer from that folder:
+1. Download every file directly into the keyboard folder:
 
-\`\`\`bash
-python3 install.py /path/to/vial-qmk/keyboards/crustrusk
-\`\`\`
+   \`vial-qmk/keyboards/crustrusk/\`
+
+2. From that same folder, run the installer:
+
+   \`\`\`bash
+   python3 install.py
+   \`\`\`
+
+   \`install.py\` leaves \`keyboard.json\` in place and moves the prefixed
+   download files into \`config.h\`, \`rules.mk\`, and \`keymaps/vial/*\`.
 
 3. Build from the vial-qmk root:
 
-\`\`\`bash
-cd /path/to/vial-qmk
-qmk compile -kb crustrusk -km vial
-\`\`\`
+   \`\`\`bash
+   cd /path/to/vial-qmk
+   qmk compile -kb crustrusk -km vial
+   \`\`\`
 
 The output is typically:
 
@@ -1493,15 +1516,15 @@ The output is typically:
 
 ## File placement
 
-| Downloaded file | Target |
+| Downloaded file | Action |
 | --- | --- |
-| \`keyboard.json\` | \`keyboard.json\` |
-| \`keyboard.config.h\` | \`config.h\` |
-| \`keyboard.rules.mk\` | \`rules.mk\` |
-| \`vial.config.h\` | \`keymaps/vial/config.h\` |
-| \`vial.rules.mk\` | \`keymaps/vial/rules.mk\` |
-| \`vial.keymap.c\` | \`keymaps/vial/keymap.c\` |
-| \`vial.json\` | \`keymaps/vial/vial.json\` |
+| \`keyboard.json\` | stays in the keyboard folder |
+| \`keyboard.config.h\` | moved to \`config.h\` |
+| \`keyboard.rules.mk\` | moved to \`rules.mk\` |
+| \`vial.config.h\` | moved to \`keymaps/vial/config.h\` |
+| \`vial.rules.mk\` | moved to \`keymaps/vial/rules.mk\` |
+| \`vial.keymap.c\` | moved to \`keymaps/vial/keymap.c\` |
+| \`vial.json\` | moved to \`keymaps/vial/vial.json\` |
 
 Do not keep both \`keyboard.json\` and \`info.json\` in the keyboard folder.
 \`keyboard.json\` is the source of truth.
@@ -1510,8 +1533,10 @@ Do not keep both \`keyboard.json\` and \`info.json\` in the keyboard folder.
 
 - The keymap is a placeholder; edit \`keymaps/vial/keymap.c\` to taste.
 - Vial UID and unlock combos belong in \`keymaps/vial/config.h\`, not the keyboard-level \`config.h\`.
+- The Vial layer count is 8 (\`DYNAMIC_KEYMAP_LAYER_COUNT 8\`).
 - The USB VID/PID and Vial VID/PID are both \`${CONFIG.board.usb.vid}\` / \`${CONFIG.board.usb.pid}\`.
 - For split builds, \`keyboard.json\` defines 7 row pins per half, and QMK doubles the matrix rows to 14. The keymap and \`vial.json\` include both halves.
+- Layout coordinates are normalised to non-negative values in \`keyboard.json\`.
 - Flash both halves with the same \`.uf2\`; handedness is detected by \`${CONFIG.board.split.sidePin}\`.
 - If you use the EC11 encoder, add encoder pin definitions and \`ENCODER_MAP_ENABLE\`; the current files do not configure the encoder.
 `;
@@ -1694,7 +1719,7 @@ function renderExport(p) {
 
   const hint = el('div', 'export-hint');
   hint.innerHTML =
-    'Download all files, then run <code>python3 install.py /path/to/vial-qmk/keyboards/crustrusk</code>. Do not keep both <code>keyboard.json</code> and <code>info.json</code>.';
+    'Download all files directly into <code>vial-qmk/keyboards/crustrusk/</code>, then run <code>python3 install.py</code> from that folder. <code>keyboard.json</code> stays in place; the prefixed files are moved into <code>config.h</code>, <code>rules.mk</code> and <code>keymaps/vial/</code>.';
   root.appendChild(hint);
 
   const dataBar = el('div', 'export-data');
