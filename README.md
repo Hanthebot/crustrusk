@@ -10,7 +10,7 @@ Modular, adjustable column-staggered (split) keyboard project
 - support I2C / SPI communication for peripherals
 
 ## What it can do
-- default bundle can give you 3x7+3 keyboard with knob
+- default config is a 3×5+3 (36-key) keyboard; the hardware can go up to 3×7+3 with a knob
   - e.g. corne with extra key in inner column & knob
 - adjusting stagger to fit your hand
   - you can make it ortho too
@@ -63,7 +63,20 @@ Modular, adjustable column-staggered (split) keyboard project
 - currently, M2 screws & standoffs are used to fix the keyboard & adjust stagger.
 ### Building tips
 - it'd be easier to use SMD diodes as THT diodes' leg might be touching the switches. I cut legs tightly and it was fine.
-- web app for generating QMK config for various combinations are under way
+- a drag-and-drop web configurator for the modular PCBs lives in [`configurator/`](configurator/). It generates QMK/Vial files from the actual column, thumb and peripheral boards.
+
+### Web configurator
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000/configurator/
+```
+
+It supports presets for common builds (default 3×5+3 (36-key), Corne, Lily58-style,
+Sofle-style, Sweep-style, Hummingbird-ish, asymmetric Corne), per-module
+mirroring for left/right thumb and asymmetric columns, live pin/conflict
+checking, a Vial layout preview, JSON build import/export and QMK/Vial file
+export. See [`configurator/README.md`](configurator/README.md).
 
 ## Inspirations
 - [Zebra](https://github.com/nezumee/zebra)
