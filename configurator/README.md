@@ -38,7 +38,13 @@ server is recommended so `localStorage` and clipboard access behave normally.
   and exported `vial.json` without changing the matrix.
 - **Checks** for connector row capacity, `COL7` + `SCK` peripherals, MPEX8
   matrix-row conflicts, connector mismatches and thumb/column placement.
-- **Exports** `config.h`, `info.json`, `vial.json` and a starter `keymap.c`.
+- **Exports a modern vial-qmk package**: `keyboard.json`, keyboard-level
+  `config.h` / `rules.mk`, `keymaps/vial/config.h`, `keymaps/vial/rules.mk`,
+  `keymaps/vial/keymap.c`, `keymaps/vial/vial.json`, plus `install.py` and an
+  install README. `install.py` places each downloaded file in the right
+  subdirectory of `vial-qmk/keyboards/crustrusk/`.
+- **Split-ready output**: `keyboard.json` doubles the matrix rows for both
+  halves; the keymap and Vial layout include both halves.
 - **Build data import/export** as JSON (`Save build` / `Import` in the top
   bar, or the Build data row in the Export tab). This includes the per-module
   preview offsets.

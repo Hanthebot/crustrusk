@@ -1488,6 +1488,27 @@ button {
   flex: none;
 }
 
+.export-hint {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(88, 166, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(88, 166, 255, 0.05);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.export-hint code,
+.export-target {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--panel-3);
+  color: var(--accent-2);
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+}
+
 .export-banner {
   display: flex;
   flex-direction: column;
@@ -1517,10 +1538,24 @@ button {
   margin-bottom: 5px;
 }
 
+.export-block-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
 .export-block-head h4 {
   margin: 0;
   color: var(--accent-2);
   font-size: 12px;
+}
+
+.export-target {
+  padding: 0;
+  background: none;
+  color: var(--muted-2);
+  font-size: 9px;
 }
 
 .export-note {

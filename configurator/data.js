@@ -10,7 +10,12 @@ const CONFIG = {
   board: {
     id: 'crustrusk',
     name: 'Crustrusk',
+    manufacturer: 'Crustrusk',
+    maintainer: 'Hanthebot',
+    url: 'https://github.com/Hanthebot/crustrusk',
     controller: 'RP2040-Zero',
+    board: 'GENERIC_PROMICRO_RP2040',
+    usb: { vid: '0xFEED', pid: '0x6372', device_version: '0.0.1' },
     diodeDirection: 'COL2ROW',
     split: {
       serialPin: 'GP29',
